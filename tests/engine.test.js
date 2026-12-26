@@ -1,0 +1,10 @@
+const test=require('node:test');const assert=require('node:assert/strict');const R=require('../engine');
+test('demo scope and counts',()=>{let r=R.compute(R.demoSeed,R.sourceSeed);assert.equal(r.total,48);assert.equal(R.demoSeed.length,41);assert.equal(Object.values(r.states).reduce((a,b)=>a+b,0),48);assert.equal(r.coverage,Math.round(r.states.validated/48*100));assert.equal(r.unmapped,0);assert.ok(r.states.partial>0&&r.states.gap>0&&r.states.validated>0);});
+test('roll up sub-techniques without double counting',()=>{let r=R.compute(R.demoSeed,R.sourceSeed);let t=r.rows.find(t=>t.id==='T1110');assert.equal(t.mapped.length,2);assert.equal(t.state,'validated');});
+test('unknown source blocks validation',()=>{let r=R.compute(R.demoSeed,[]);assert.equal(r.states.validated,0);assert.equal(r.coverage,0);});
+test('evidence state changes',()=>{let r={status:'enabled',source:'EDR',fields:'yes',tested:'yes'};assert.equal(R.ruleState(r,R.sourceSeed),'validated');assert.equal(R.ruleState({...r,tested:'no'},R.sourceSeed),'untested');assert.equal(R.ruleState({...r,fields:'unknown'},R.sourceSeed),'fields');assert.equal(R.ruleState({...r,status:'disabled'},R.sourceSeed),'disabled');});
+test('CSV round trip',()=>{let raw=R.exportRules(R.demoSeed);let parsed=R.importRules(raw);assert.equal(parsed.length,41);assert.equal(parsed[0].name,R.demoSeed[0].name);});
+test('CSV quoted comma and newline',()=>{assert.deepEqual(R.parseCSV('a,b\r\n"x,y","x\nq"'),[['a','b'],['x,y','x\nq']]);});
+test('reject invalid CSV',()=>{assert.throws(()=>R.importRules('name,mitre\na,T1110'),/Missing column/);assert.throws(()=>R.parseCSV('"bad'),/Unclosed/);});
+test('out of scope not counted',()=>{let r=R.compute([{...R.demoSeed[0],mitre:'T9999'}],R.sourceSeed);assert.equal(r.unmapped,1);assert.equal(r.states.gap,48);});
+test('CSV export neutralizes formulas',()=>{assert.match(R.exportRules([{...R.demoSeed[0],name:'=2+3'}]),/"'=2\+3"/);});
